@@ -1,25 +1,21 @@
-<div align="center">
-  <img src="./public/icons/icon-192.png" alt="AshharMusic" width="96" />
-  <h1>AshharMusic Web &amp; Desktop</h1>
-  <p><strong>Official Web App, Desktop PWA &amp; iPhone Safari Home Screen App — Crafted by Ashhar (India)</strong></p>
-  <p>
-    <a href="https://ashhar081.github.io/AshharMusic-Web/">Open Live Web App</a> •
-    <a href="https://github.com/Ashhar081/AshharMusic-Releases/releases/latest">Download Android APK</a> •
-    <a href="https://t.me/Ashharmusic">Telegram @Ashharmusic</a>
-  </p>
-</div>
+# AshharMusic — Web, Desktop & iOS Safari App
+
+Official web and desktop edition of **AshharMusic**, built for instant playback on Windows, macOS, Linux, Android, and iPhone/iPad Safari Home Screen.
+
+**Live App:** https://ashhar081.github.io/AshharMusic-Web/
 
 ## Features
-- **Installable Desktop App (PWA):** One-click install in Chrome, Edge, or Brave on Windows, macOS, and Linux — or `File → Add to Dock` on macOS Safari.
-- **iPhone & iPad Safari Shortcut App:** Open in Safari → **Share** → **Add to Home Screen** for fullscreen standalone launch with the official AM icon and lockscreen controls.
-- **Full-Length 320kbps Streaming:** Full-length Hindi, Bollywood, Punjabi, Lofi & Global songs (zero 30s previews!), plus Indie/remix full streams via Audius and offline drag-and-drop **MP3 / FLAC / M4A / WAV / OGG** playback.
-- **Real-Time Synced Lyrics:** Powered by LRCLIB with click-to-seek lines.
-- **Share Song Cards:** Generate high-resolution Obsidian & Emerald PNG share cards right in your browser.
-- **Desktop Wrapper:** `desktop/` contains an Electron shell (`.exe`, `.dmg`, `.AppImage`) built automatically via GitHub Actions.
+- **Full-Length Streaming (up to 320kbps)** — Bollywood, Hindi, Punjabi, Lofi, South Indian, Global & Indie full streams
+- **15-Band Equalizer Studio** — Real Web Audio parametric curve graph, 15 studio presets (`Studio Master`, `Sub Bass`, `Vocal Clarity`, etc.), custom saved presets, and loudness normalization
+- **AshharMusic Jam (Listen Together)** — Permanent friend list, WhatsApp-style DMs, voice messages, photo/video/song sharing, animated Rainbow Ring invites, and live room sync
+- **Synced Lyrics & Share Card Studio** — Auto-scrolling karaoke/center/editorial lyrics, sync offset & size controls, and 1080×1350 PNG card export (Song Cover or Selected Lyrics)
+- **Full Visual Customization** — Dark / Light / System themes, Pure Black AMOLED, Liquid Glass UI, interactive HSL Accent Color Studio, 7 App Fonts, Bold Font, 5 Now Playing backgrounds (`Fluid`, `Blurred`, `Monet Dynamic`, `Solid`, `Monet Colors`), 5 transport designs, and 3 seekbar styles (`Default`, `Wavy`, `Waveform`)
+- **Listening Stats & Wrapped Story** — Real local play history, 24-hour activity chart, and shareable 8-slide Wrapped card
+- **Library & Local Files** — Liked songs, playlists with pin/delete & M3U/CSV/JSON export/import, plus drag-and-drop local FLAC/MP3/WAV playback
+- **Install Everywhere** — Chrome/Edge/Brave Desktop PWA, macOS Safari `Add to Dock`, iPhone Safari `Add to Home Screen`, and Electron desktop builds
 
-## Local Development
-```bash
-pnpm install
-pnpm dev
-pnpm build
-```
+## Links
+- **Android APK Releases:** https://github.com/Ashhar081/AshharMusic-Releases/releases
+- **Telegram Community:** https://t.me/Ashharmusic
+
+Made by **Ashhar** (India).

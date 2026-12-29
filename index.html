@@ -4,12 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>AshharMusic — Web &amp; Desktop Player</title>
-    <meta name="description" content="Stream full-length music, play local FLAC/MP3 files, view real-time synced lyrics, and install AshharMusic on Desktop or iPhone Safari Home Screen." />
-    <meta name="theme-color" content="#070908" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="AshharMusic for Web, Desktop &amp; iOS Safari: full-length 320kbps streaming, 15-band Equalizer, synced lyrics, AshharMusic Jam (Listen Together), Wrapped, local FLAC/MP3 playback, and custom themes." />
+    <meta name="theme-color" content="#0C0C0E" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://saavn.sumit.co https://*.saavncdn.com https://api.audius.co https://*.audius.co https://lrclib.net; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self';"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https://saavn.sumit.co https://*.saavncdn.com https://api.audius.co https://*.audius.co https://lrclib.net https://ashharmusic-jam.onrender.com wss://ashharmusic-jam.onrender.com https://ashharmusic-pay.onrender.com; worker-src 'self'; manifest-src 'self'; base-uri 'self';"
     />
 
     <!-- PWA & iOS Safari "Add to Home Screen" standalone app metadata -->
@@ -26,14 +26,14 @@
     <!-- OpenGraph -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content="AshharMusic — Web &amp; Desktop Player" />
-    <meta property="og:description" content="Install AshharMusic on Windows, macOS, Linux, or iPhone Safari Home Screen. Synced lyrics, local playback, zero ads in web player." />
+    <meta property="og:description" content="Exact web &amp; desktop edition of AshharMusic: 320kbps full streaming, Jam Listen Together, 15-band EQ, synced lyrics, Wrapped, and iPhone Safari Home Screen support." />
     <meta property="og:image" content="./icons/icon-512.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Sora:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-void text-[#F4F7F5] antialiased selection:bg-[#1ED760]/30 selection:text-white">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,15 +1,32 @@
-import { Download, Monitor, Share, Smartphone, PlusSquare, CheckCircle2, ExternalLink } from 'lucide-react';
+import { Download, Monitor, Share, Smartphone, PlusSquare, CheckCircle2, ExternalLink, X } from 'lucide-react';
 
 interface InstallSheetProps {
-  canInstallPwa: boolean;
-  isStandalone: boolean;
-  isIos: boolean;
-  onPromptInstall: () => void;
+  open: boolean;
+  canInstall: boolean;
+  onClose: () => void;
+  onInstall: () => void;
 }
 
-export function InstallSheet({ canInstallPwa, isStandalone, isIos, onPromptInstall }: InstallSheetProps) {
+export function InstallSheet({ open, canInstall, onClose, onInstall }: InstallSheetProps) {
+  if (!open) return null;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches ?? false;
+  const canInstallPwa = canInstall;
+  const onPromptInstall = onInstall;
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-8">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/75 backdrop-blur-sm p-0 md:p-4" onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-t-[28px] md:rounded-[28px] border p-4 md:p-6 shadow-2xl"
+        style={{ background: 'var(--am-bg)', borderColor: 'var(--am-border-strong)' }}
+      >
+        <div className="flex justify-end mb-2">
+          <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-white/10" aria-label="Close">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="mx-auto max-w-4xl space-y-6 pb-4">
       <div className="rounded-3xl border border-[#1ED760]/25 bg-gradient-to-br from-[#0F2418] via-[#0F1311] to-[#0A0D0B] p-6 sm:p-8">
         <div className="flex flex-wrap items-center gap-4">
           <img
@@ -157,6 +174,8 @@ export function InstallSheet({ canInstallPwa, isStandalone, isIos, onPromptInsta
             @Ashharmusic
           </a>
         </div>
+      </div>
+      </div>
       </div>
     </div>
   );
