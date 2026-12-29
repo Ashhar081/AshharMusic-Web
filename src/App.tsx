@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   Clock,
   Crown,
   Download,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  WifiOff,
   X,
 } from 'lucide-react';
 import {
@@ -78,6 +80,7 @@ import { JamModal } from './components/JamModal';
 import { SettingsView } from './components/SettingsView';
 import { DetailOverlay, TrackContextMenu } from './components/DetailViews';
 import { InstallSheet } from './components/InstallSheet';
+import { AppNotification, NotificationInbox } from './components/NotificationInbox';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -169,6 +172,12 @@ export default function App() {
   const [detailTarget, setDetailTarget] = useState<DetailTarget>(null);
   const [dragOver, setDragOver] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [feedError, setFeedError] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+  const scrollPositionsRef = useRef<Record<string, number>>({});
   const localInputRef = useRef<HTMLInputElement | null>(null);
   const importPlRef = useRef<HTMLInputElement | null>(null);
 
@@ -176,9 +185,46 @@ export default function App() {
   const likedIds = useMemo(() => new Set(liked.map((t) => t.id)), [liked]);
   const excludedIds = useMemo(() => new Set(settings.excludedTrackIds), [settings.excludedTrackIds]);
 
+  const pushNotification = useCallback((title: string, body: string) => {
+    setNotifications((prev) => [
+      { id: `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title, body, timestamp: Date.now(), read: false },
+      ...prev,
+    ].slice(0, 40));
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
   }, []);
+
+  // Online / offline resilience listener
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOnline(true);
+      pushNotification('Back online', 'Full streaming & Jam sync are active again.');
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+      pushNotification('Offline mode', 'Local MP3/FLAC files and saved app shell continue working.');
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [pushNotification]);
+
+  const handleSelectView = useCallback((next: ViewId) => {
+    if (mainScrollRef.current) {
+      scrollPositionsRef.current[view] = mainScrollRef.current.scrollTop;
+    }
+    setView(next);
+    window.requestAnimationFrame(() => {
+      if (mainScrollRef.current) {
+        mainScrollRef.current.scrollTop = scrollPositionsRef.current[next] || 0;
+      }
+    });
+  }, [view]);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -247,11 +293,18 @@ export default function App() {
   // Load feed shelves
   const refreshFeed = useCallback(async () => {
     setFeedLoading(true);
+    setFeedError(false);
     const data = await fetchFeedShelves(settings.streamingQualityPref);
     setHindiTrending(data.hindiTrending);
     setPunjabiHits(data.punjabiHits);
     setLofiNight(data.lofiNight);
     setIndieFresh(data.indieFresh);
+    const empty =
+      data.hindiTrending.length === 0 &&
+      data.punjabiHits.length === 0 &&
+      data.lofiNight.length === 0 &&
+      data.indieFresh.length === 0;
+    if (empty) setFeedError(true);
     setFeedLoading(false);
   }, [settings.streamingQualityPref]);
 
@@ -640,7 +693,7 @@ export default function App() {
               >
                 <div className="relative aspect-square rounded-2xl overflow-hidden mb-2.5 am-surface-high">
                   {t.artworkUrl ? (
-                    <img src={t.artworkUrl} alt={t.title} className="w-full h-full object-cover" loading="lazy" />
+                    <img src={t.artworkUrl} alt={t.title} className="w-full h-full object-cover" loading="lazy" decoding="async" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center font-extrabold am-accent-text">AM</div>
                   )}
@@ -695,7 +748,7 @@ export default function App() {
             >
               <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 am-surface-high flex items-center justify-center">
                 {t.artworkUrl ? (
-                  <img src={t.artworkUrl} alt={t.title} className="w-full h-full object-cover" loading="lazy" />
+                  <img src={t.artworkUrl} alt={t.title} className="w-full h-full object-cover" loading="lazy" decoding="async" />
                 ) : (
                   <Music2 className="w-5 h-5 am-accent-text" />
                 )}
@@ -949,7 +1002,7 @@ export default function App() {
           liquidGlass={settings.liquidGlass}
           jamConnected={jamConnected}
           unreadDms={unreadDms}
-          onSelectView={setView}
+          onSelectView={handleSelectView}
           onOpenJam={() => setJamOpen(true)}
           onOpenWrapped={() => setWrappedOpen(true)}
           onOpenInstall={() => setInstallOpen(true)}
@@ -961,7 +1014,7 @@ export default function App() {
           isPro={subscription.active}
         />
 
-        <main className="flex-1 overflow-y-auto min-w-0" style={{ paddingTop: 'var(--safe-top)' }}>
+        <main ref={mainScrollRef} className="flex-1 overflow-y-auto min-w-0" style={{ paddingTop: 'var(--safe-top)' }}>
           {/* Mobile / Tablet Top Header */}
           <header className="sticky top-0 z-20 flex items-center justify-between gap-2 px-4 py-3 md:px-8 border-b backdrop-blur-xl" style={{ background: 'var(--am-glass-bg)', borderColor: 'var(--am-border)' }}>
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1004,7 +1057,19 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setView('settings')}
+                onClick={() => setInboxOpen(true)}
+                className="relative p-2 rounded-full border"
+                style={{ background: 'var(--am-surface-high)', borderColor: 'var(--am-border)' }}
+                aria-label="Notification Inbox"
+              >
+                <Bell className="w-4 h-4" />
+                {notifications.some((n) => !n.read) && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full" style={{ background: 'var(--am-accent)' }} />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectView('settings')}
                 className="p-2 rounded-full border md:hidden"
                 style={{ background: 'var(--am-surface-high)', borderColor: 'var(--am-border)' }}
                 aria-label="Settings"
@@ -1033,6 +1098,14 @@ export default function App() {
               </button>
             </div>
           </header>
+
+          {/* Offline Mode Banner */}
+          {!isOnline && (
+            <div className="mx-4 md:mx-8 mt-3 px-4 py-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-200 text-xs flex items-center gap-2">
+              <WifiOff className="w-4 h-4 shrink-0" />
+              <span>You&apos;re offline — cached app shell &amp; local MP3/FLAC files still work.</span>
+            </div>
+          )}
 
           {/* FEED VIEW */}
           {view === 'feed' && (
@@ -1070,6 +1143,37 @@ export default function App() {
                   <h2 className="text-xl font-extrabold">{MOOD_CHIPS.find((m) => m.id === activeMood)?.label} Picks</h2>
                   {renderTrackList(moodTracks)}
                 </section>
+              ) : feedLoading && hindiTrending.length === 0 ? (
+                <div className="flex flex-col gap-5" aria-busy="true" aria-label="Loading music feed">
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <div key={i} className="h-14 rounded-2xl animate-pulse" style={{ background: 'var(--am-surface-high)' }} />
+                    ))}
+                  </div>
+                  {[0, 1].map((row) => (
+                    <div key={row} className="flex gap-3 overflow-hidden">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <div key={i} className="w-[152px] md:w-[168px] shrink-0 rounded-[22px] p-2.5 border" style={{ background: 'var(--am-surface)', borderColor: 'var(--am-border)' }}>
+                          <div className="aspect-square rounded-2xl animate-pulse mb-2.5" style={{ background: 'var(--am-surface-high)' }} />
+                          <div className="h-3 w-3/4 rounded animate-pulse mb-1.5" style={{ background: 'var(--am-surface-high)' }} />
+                          <div className="h-2.5 w-1/2 rounded animate-pulse" style={{ background: 'var(--am-surface-highest)' }} />
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              ) : feedError ? (
+                <div className="p-8 rounded-[28px] border text-center flex flex-col items-center gap-3" style={{ background: 'var(--am-surface)', borderColor: 'var(--am-border)' }}>
+                  <p className="text-sm font-semibold">Couldn&apos;t load the music catalog right now.</p>
+                  <p className="text-xs" style={{ color: 'var(--am-text-muted)' }}>Check your connection or play your local MP3/FLAC files offline.</p>
+                  <button
+                    type="button"
+                    onClick={refreshFeed}
+                    className="px-5 py-2.5 rounded-full text-xs font-bold am-accent-bg flex items-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" /> Try Again
+                  </button>
+                </div>
               ) : (
                 settings.homeSectionOrder.map((secId) => renderSectionById(secId))
               )}
@@ -1148,7 +1252,17 @@ export default function App() {
                     ))}
                   </div>
                   {searchLoading ? (
-                    <div className="py-10 text-center text-sm" style={{ color: 'var(--am-text-muted)' }}>Searching full-length catalog…</div>
+                    <div className="flex flex-col gap-2" aria-busy="true" aria-label="Searching songs">
+                      {Array.from({ length: 6 }).map((_, i) => (
+                        <div key={i} className="flex items-center gap-3 p-2.5 rounded-2xl border" style={{ background: 'var(--am-surface)', borderColor: 'var(--am-border)' }}>
+                          <div className="w-12 h-12 rounded-xl animate-pulse shrink-0" style={{ background: 'var(--am-surface-high)' }} />
+                          <div className="flex-1 flex flex-col gap-1.5">
+                            <div className="h-3.5 w-2/3 rounded animate-pulse" style={{ background: 'var(--am-surface-high)' }} />
+                            <div className="h-2.5 w-1/3 rounded animate-pulse" style={{ background: 'var(--am-surface-highest)' }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   ) : (
                     <>
                       {(searchTab === 'all' || searchTab === 'songs') && primaryResults.length > 0 && (
@@ -1559,7 +1673,15 @@ export default function App() {
         onOpenEq={() => setEqOpen(true)}
         onOpenJam={() => setJamOpen(true)}
       />
-      <MobileBottomNav activeView={view} liquidGlass={settings.liquidGlass} onSelectView={setView} />
+      <MobileBottomNav activeView={view} liquidGlass={settings.liquidGlass} onSelectView={handleSelectView} />
+
+      <NotificationInbox
+        open={inboxOpen}
+        items={notifications}
+        onClose={() => setInboxOpen(false)}
+        onMarkAllRead={() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))}
+        onClearAll={() => setNotifications([])}
+      />
 
       {/* Overlays & Modals */}
       <DetailOverlay

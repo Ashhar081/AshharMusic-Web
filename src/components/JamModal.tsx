@@ -179,23 +179,44 @@ export function JamModal({
     }
   }, [open, myUsername, serverWsUrl]);
 
-  // Connect Inbox WebSocket for real-time friend DMs & invites
+  // Connect Inbox WebSocket with automatic exponential backoff + jitter reconnect
   useEffect(() => {
     const clean = normalizeUsername(myUsername);
     if (clean.length < 3) return;
+    let disposed = false;
+    let retryCount = 0;
+    let reconnectTimer: number | null = null;
     const baseWs = serverWsUrl.replace(/\/ws.*$/, '');
-    const ws = new WebSocket(`${baseWs}/ws/social?username=${encodeURIComponent(clean)}`);
-    inboxWsRef.current = ws;
-    ws.onmessage = () => {
-      refreshSocial();
-      if (activeFriend) {
-        fetchChatHistory(serverWsUrl, clean, activeFriend.username)
-          .then((res) => setDmMessages(res.messages))
-          .catch(() => {});
-      }
+
+    const connectInbox = () => {
+      if (disposed) return;
+      const ws = new WebSocket(`${baseWs}/ws/social?username=${encodeURIComponent(clean)}`);
+      inboxWsRef.current = ws;
+      ws.onopen = () => {
+        retryCount = 0;
+      };
+      ws.onmessage = () => {
+        refreshSocial();
+        if (activeFriend) {
+          fetchChatHistory(serverWsUrl, clean, activeFriend.username)
+            .then((res) => setDmMessages(res.messages))
+            .catch(() => {});
+        }
+      };
+      ws.onclose = () => {
+        inboxWsRef.current = null;
+        if (disposed) return;
+        const delayMs = Math.min(15_000, 1000 * Math.pow(2, retryCount)) + Math.floor(Math.random() * 450);
+        retryCount = Math.min(retryCount + 1, 5);
+        reconnectTimer = window.setTimeout(connectInbox, delayMs);
+      };
     };
+
+    connectInbox();
     return () => {
-      ws.close();
+      disposed = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      inboxWsRef.current?.close();
       inboxWsRef.current = null;
     };
   }, [myUsername, serverWsUrl, activeFriend?.username]);

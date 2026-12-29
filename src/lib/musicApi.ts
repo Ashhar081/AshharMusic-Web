@@ -1,4 +1,5 @@
 import { LyricLine, Track } from '../types';
+import { resilientFetchJson } from './resilience';
 
 const FULL_CATALOG_API = 'https://saavn.sumit.co/api';
 const AUDIUS_API = 'https://api.audius.co';
@@ -62,18 +63,17 @@ interface AudiusTrack {
   user?: { name?: string; handle?: string };
 }
 
-async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 9000): Promise<T | null> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timer);
-  }
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  timeoutMs = 8500,
+  opts?: { cacheTtlMs?: number; cancelKey?: string; retries?: number },
+): Promise<T | null> {
+  return resilientFetchJson<T>(url, {
+    timeoutMs,
+    retries: opts?.retries ?? 2,
+    cacheTtlMs: opts?.cacheTtlMs ?? 180_000,
+    cancelKey: opts?.cancelKey,
+  });
 }
 
 function pickBestAudio(
@@ -118,11 +118,14 @@ export async function searchFullCatalog(
   query: string,
   limit = 18,
   qualityPref: '320kbps' | '160kbps' | '96kbps' = '320kbps',
+  cancelKey?: string,
 ): Promise<Track[]> {
   if (!query.trim()) return [];
   const params = new URLSearchParams({ query: query.trim(), limit: String(limit) });
   const data = await fetchJsonWithTimeout<{ success?: boolean; data?: { results?: CatalogSong[] } }>(
     `${FULL_CATALOG_API}/search/songs?${params.toString()}`,
+    8500,
+    { cacheTtlMs: 180_000, cancelKey },
   );
   const results = data?.data?.results;
   if (!Array.isArray(results)) return [];
@@ -204,7 +207,7 @@ export async function searchAllMusic(
   const trimmed = query.trim();
   if (!trimmed) return { primaryTracks: [], indieTracks: [] };
   const [primaryTracks, indieTracks] = await Promise.all([
-    searchFullCatalog(trimmed, 24, qualityPref),
+    searchFullCatalog(trimmed, 24, qualityPref, 'search_primary'),
     searchAudiusTracks(trimmed, 12),
   ]);
   return { primaryTracks, indieTracks };

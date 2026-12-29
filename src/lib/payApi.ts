@@ -22,11 +22,14 @@ export function parseQrSvgRects(svg: string | undefined): { viewBox: number; mod
   return { viewBox, modules };
 }
 
-async function payFetch<T>(path: string, init?: RequestInit): Promise<T> {
+async function payFetch<T>(path: string, init?: RequestInit, timeoutMs = 15_000): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
     res = await fetch(`${PAY_BASE_URL}${path}`, {
       ...init,
+      signal: controller.signal,
       headers: {
         Accept: 'application/json',
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
@@ -35,6 +38,8 @@ async function payFetch<T>(path: string, init?: RequestInit): Promise<T> {
     });
   } catch {
     throw new Error('Could not connect from browser right now. Please try again in a moment or use AshharMusic Android.');
+  } finally {
+    window.clearTimeout(timer);
   }
   const text = await res.text();
   let json: Record<string, unknown> = {};
