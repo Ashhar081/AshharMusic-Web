@@ -1,0 +1,39 @@
+{
+  "name": "ashharmusic-desktop",
+  "version": "2.0.0",
+  "description": "AshharMusic Desktop App for Windows, macOS, and Linux",
+  "author": "Ashhar (India)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ashhar.music.desktop",
+    "productName": "AshharMusic",
+    "directories": {
+      "output": "release"
+    },
+    "files": ["main.js", "preload.js", "dist/**/*"],
+    "win": {
+      "target": ["nsis"],
+      "icon": "dist/icons/icon-512.png"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.music",
+      "icon": "dist/icons/icon-512.png"
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Audio",
+      "icon": "dist/icons/icon-512.png"
+    }
+  }
+}

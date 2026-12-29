@@ -1,0 +1,50 @@
+name: Build Desktop Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Build web bundle
+        run: pnpm install --no-frozen-lockfile && pnpm build
+      - name: Copy web bundle into desktop shell
+        shell: bash
+        run: |
+          rm -rf desktop/dist
+          cp -r dist desktop/dist
+      - name: Build desktop package
+        shell: bash
+        working-directory: desktop
+        run: |
+          npm install
+          if [ "$RUNNER_OS" = "Linux" ]; then npx electron-builder --linux; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then npx electron-builder --win; fi
+          if [ "$RUNNER_OS" = "macOS" ]; then npx electron-builder --mac; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ashharmusic-desktop-${{ matrix.os }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.dmg
+            desktop/release/*.AppImage
+          if-no-files-found: warn
