@@ -1,4 +1,4 @@
-export type TrackSource = 'audius' | 'itunes' | 'local';
+export type TrackSource = 'catalog' | 'audius' | 'local';
 
 export interface Track {
   id: string;
@@ -9,7 +9,7 @@ export interface Track {
   streamUrl: string;
   durationSec: number;
   source: TrackSource;
-  isPreview?: boolean;
+  quality?: string;
 }
 
 export interface LyricLine {

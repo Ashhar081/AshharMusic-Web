@@ -1,8 +1,24 @@
 import { LyricLine, Track } from '../types';
 
+const FULL_CATALOG_API = 'https://saavn.sumit.co/api';
 const AUDIUS_API = 'https://api.audius.co';
 const AUDIUS_APP = 'AshharMusicWeb';
 const LRCLIB_API = 'https://lrclib.net/api';
+
+/** Safely decodes common HTML entities returned by catalog APIs without using innerHTML. */
+function decodeEntities(raw: string | undefined | null): string {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;|&#x27;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_, num) => {
+      const code = Number(num);
+      return Number.isFinite(code) && code > 0 && code < 0x10ffff ? String.fromCodePoint(code) : '';
+    });
+}
 
 /** Allows only safe media/image URL schemes (prevents javascript:/data: injection). */
 export function safeMediaUrl(raw: string | undefined | null): string {
@@ -20,6 +36,25 @@ export function safeMediaUrl(raw: string | undefined | null): string {
   return '';
 }
 
+interface CatalogMediaItem {
+  quality?: string;
+  url?: string;
+}
+
+interface CatalogArtistItem {
+  name?: string;
+}
+
+interface CatalogSong {
+  id?: string;
+  name?: string;
+  duration?: number | string;
+  album?: { name?: string };
+  artists?: { primary?: CatalogArtistItem[]; featured?: CatalogArtistItem[] };
+  image?: CatalogMediaItem[];
+  downloadUrl?: CatalogMediaItem[];
+}
+
 interface AudiusTrack {
   id?: string;
   title?: string;
@@ -28,17 +63,7 @@ interface AudiusTrack {
   user?: { name?: string; handle?: string };
 }
 
-interface ItunesTrack {
-  trackId?: number;
-  trackName?: string;
-  artistName?: string;
-  collectionName?: string;
-  artworkUrl100?: string;
-  previewUrl?: string;
-  trackTimeMillis?: number;
-}
-
-async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 8000): Promise<T | null> {
+async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 8500): Promise<T | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -52,7 +77,58 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 8000): Promise<T
   }
 }
 
-export async function searchAudiusTracks(query: string, limit = 16): Promise<Track[]> {
+function pickBestAudio(items: CatalogMediaItem[] | undefined): { url: string; quality: string } {
+  if (!Array.isArray(items) || items.length === 0) return { url: '', quality: '' };
+  const preferred = ['320kbps', '160kbps', '96kbps', '48kbps', '12kbps'];
+  for (const q of preferred) {
+    const found = items.find((d) => d.quality === q && d.url);
+    if (found?.url) return { url: safeMediaUrl(found.url), quality: q };
+  }
+  const last = items[items.length - 1];
+  return { url: safeMediaUrl(last?.url), quality: last?.quality || 'HD' };
+}
+
+function pickBestImage(items: CatalogMediaItem[] | undefined): string {
+  if (!Array.isArray(items) || items.length === 0) return '';
+  const preferred = ['500x500', '150x150', '50x50'];
+  for (const q of preferred) {
+    const found = items.find((d) => d.quality === q && d.url);
+    if (found?.url) return safeMediaUrl(found.url);
+  }
+  return safeMediaUrl(items[items.length - 1]?.url);
+}
+
+/** Searches full-length 320kbps songs across Bollywood, Hindi, Punjabi, Lofi, South Indian & Global catalogs. */
+export async function searchFullCatalog(query: string, limit = 18): Promise<Track[]> {
+  const params = new URLSearchParams({ query: query.trim(), limit: String(limit) });
+  const data = await fetchJsonWithTimeout<{ success?: boolean; data?: { results?: CatalogSong[] } }>(
+    `${FULL_CATALOG_API}/search/songs?${params.toString()}`,
+  );
+  const results = data?.data?.results;
+  if (!Array.isArray(results)) return [];
+  const tracks: Track[] = [];
+  for (const item of results) {
+    const audio = pickBestAudio(item.downloadUrl);
+    if (!item.id || !item.name || !audio.url) continue;
+    const primary = (item.artists?.primary || []).map((a) => decodeEntities(a.name)).filter(Boolean);
+    const featured = (item.artists?.featured || []).map((a) => decodeEntities(a.name)).filter(Boolean);
+    const artistNames = [...primary, ...featured.filter((f) => !primary.includes(f))].slice(0, 3).join(', ');
+    tracks.push({
+      id: `cat:${item.id}`,
+      title: decodeEntities(item.name),
+      artist: artistNames || 'Unknown Artist',
+      album: decodeEntities(item.album?.name) || 'Single',
+      artworkUrl: pickBestImage(item.image),
+      streamUrl: audio.url,
+      durationSec: Math.max(1, Number(item.duration) || 180),
+      source: 'catalog',
+      quality: audio.quality,
+    });
+  }
+  return tracks;
+}
+
+export async function searchAudiusTracks(query: string, limit = 12): Promise<Track[]> {
   const params = new URLSearchParams({ query: query.trim(), app_name: AUDIUS_APP });
   const data = await fetchJsonWithTimeout<{ data?: AudiusTrack[] }>(
     `${AUDIUS_API}/v1/tracks/search?${params.toString()}`,
@@ -68,79 +144,37 @@ export async function searchAudiusTracks(query: string, limit = 16): Promise<Tra
         id: `audius:${id}`,
         title: String(item.title || 'Untitled'),
         artist: String(item.user?.name || item.user?.handle || 'Independent Artist'),
-        album: 'Full Stream · Audius',
+        album: 'Full Stream · Indie',
         artworkUrl: safeMediaUrl(art),
         streamUrl: `${AUDIUS_API}/v1/tracks/${encodeURIComponent(id)}/stream?app_name=${AUDIUS_APP}`,
         durationSec: Math.max(1, Number(item.duration) || 180),
         source: 'audius' as const,
-        isPreview: false,
+        quality: 'Full',
       };
     });
 }
 
-export async function fetchTrendingAudius(limit = 16): Promise<Track[]> {
-  const data = await fetchJsonWithTimeout<{ data?: AudiusTrack[] }>(
-    `${AUDIUS_API}/v1/tracks/trending?time=week&app_name=${AUDIUS_APP}`,
-  );
-  if (!data?.data || !Array.isArray(data.data)) return [];
-  return data.data
-    .filter((item) => Boolean(item.id && item.title))
-    .slice(0, limit)
-    .map((item) => {
-      const id = String(item.id);
-      const art = item.artwork?.['480x480'] || item.artwork?.['1000x1000'] || item.artwork?.['150x150'] || '';
-      return {
-        id: `audius:${id}`,
-        title: String(item.title || 'Untitled'),
-        artist: String(item.user?.name || item.user?.handle || 'Trending Artist'),
-        album: 'Trending Full Track',
-        artworkUrl: safeMediaUrl(art),
-        streamUrl: `${AUDIUS_API}/v1/tracks/${encodeURIComponent(id)}/stream?app_name=${AUDIUS_APP}`,
-        durationSec: Math.max(1, Number(item.duration) || 180),
-        source: 'audius' as const,
-        isPreview: false,
-      };
-    });
-}
-
-export async function searchItunesCatalog(query: string, limit = 16): Promise<Track[]> {
-  const params = new URLSearchParams({
-    term: query.trim(),
-    media: 'music',
-    entity: 'song',
-    country: 'IN',
-    limit: String(limit),
-  });
-  const data = await fetchJsonWithTimeout<{ results?: ItunesTrack[] }>(
-    `https://itunes.apple.com/search?${params.toString()}`,
-  );
-  if (!data?.results || !Array.isArray(data.results)) return [];
-  return data.results
-    .filter((item) => Boolean(item.trackId && item.trackName && item.previewUrl))
-    .map((item) => {
-      const art = (item.artworkUrl100 || '').replace('100x100bb', '600x600bb');
-      return {
-        id: `itunes:${item.trackId}`,
-        title: String(item.trackName),
-        artist: String(item.artistName || 'Unknown Artist'),
-        album: String(item.collectionName || 'Single'),
-        artworkUrl: safeMediaUrl(art),
-        streamUrl: safeMediaUrl(item.previewUrl),
-        durationSec: 30,
-        source: 'itunes' as const,
-        isPreview: true,
-      };
-    });
-}
-
-export async function searchAllMusic(query: string): Promise<{ fullTracks: Track[]; catalogPreviews: Track[] }> {
-  const trimmed = query.trim();
-  if (!trimmed) return { fullTracks: [], catalogPreviews: [] };
-  const [fullTracks, catalogPreviews] = await Promise.all([
-    searchAudiusTracks(trimmed, 14),
-    searchItunesCatalog(trimmed, 14),
+export async function fetchHomeShelves(): Promise<{
+  hindiTrending: Track[];
+  punjabiHits: Track[];
+  lofiNight: Track[];
+}> {
+  const [hindiTrending, punjabiHits, lofiNight] = await Promise.all([
+    searchFullCatalog('Arijit Singh hits', 10),
+    searchFullCatalog('Diljit Dosanjh Karan Aujla', 10),
+    searchFullCatalog('Hindi lofi romantic', 10),
   ]);
-  return { fullTracks, catalogPreviews };
+  return { hindiTrending, punjabiHits, lofiNight };
+}
+
+export async function searchAllMusic(query: string): Promise<{ primaryTracks: Track[]; indieTracks: Track[] }> {
+  const trimmed = query.trim();
+  if (!trimmed) return { primaryTracks: [], indieTracks: [] };
+  const [primaryTracks, indieTracks] = await Promise.all([
+    searchFullCatalog(trimmed, 20),
+    searchAudiusTracks(trimmed, 10),
+  ]);
+  return { primaryTracks, indieTracks };
 }
 
 export function parseLrc(lrcText: string): LyricLine[] {

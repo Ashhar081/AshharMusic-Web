@@ -19,8 +19,8 @@ import {
 } from 'lucide-react';
 import { LyricLine, Playlist, RepeatMode, Track, ViewId } from './types';
 import {
+  fetchHomeShelves,
   fetchLyrics,
-  fetchTrendingAudius,
   formatTime,
   searchAllMusic,
 } from './lib/musicApi';
@@ -60,13 +60,15 @@ export default function App() {
   const [queueOpen, setQueueOpen] = useState(false);
   const [shareTrack, setShareTrack] = useState<Track | null>(null);
 
-  // Catalog & Search
-  const [trending, setTrending] = useState<Track[]>([]);
+  // Catalog & Search (all full-length tracks — zero 30s previews)
+  const [hindiTrending, setHindiTrending] = useState<Track[]>([]);
+  const [punjabiHits, setPunjabiHits] = useState<Track[]>([]);
+  const [lofiNight, setLofiNight] = useState<Track[]>([]);
   const [loadingHome, setLoadingHome] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
-  const [fullResults, setFullResults] = useState<Track[]>([]);
-  const [catalogResults, setCatalogResults] = useState<Track[]>([]);
+  const [primaryResults, setPrimaryResults] = useState<Track[]>([]);
+  const [indieResults, setIndieResults] = useState<Track[]>([]);
 
   // Local Offline Library (session-scoped object URLs)
   const [localTracks, setLocalTracks] = useState<Track[]>([]);
@@ -131,9 +133,11 @@ export default function App() {
   useEffect(() => {
     let active = true;
     setLoadingHome(true);
-    fetchTrendingAudius(16).then((items) => {
+    fetchHomeShelves().then((shelves) => {
       if (active) {
-        setTrending(items);
+        setHindiTrending(shelves.hindiTrending);
+        setPunjabiHits(shelves.punjabiHits);
+        setLofiNight(shelves.lofiNight);
         setLoadingHome(false);
       }
     });
@@ -333,9 +337,9 @@ export default function App() {
     if (!trimmed) return;
     setSearching(true);
     setView('search');
-    const { fullTracks, catalogPreviews } = await searchAllMusic(trimmed);
-    setFullResults(fullTracks);
-    setCatalogResults(catalogPreviews);
+    const { primaryTracks, indieTracks } = await searchAllMusic(trimmed);
+    setPrimaryResults(primaryTracks);
+    setIndieResults(indieTracks);
     setSearching(false);
   }, []);
 
@@ -414,11 +418,18 @@ export default function App() {
 
   const allKnownTracks = useMemo(() => {
     const map = new Map<string, Track>();
-    [...localTracks, ...likedTracks, ...recentTracks, ...trending, ...fullResults, ...catalogResults].forEach((t) =>
-      map.set(t.id, t),
-    );
+    [
+      ...localTracks,
+      ...likedTracks,
+      ...recentTracks,
+      ...hindiTrending,
+      ...punjabiHits,
+      ...lofiNight,
+      ...primaryResults,
+      ...indieResults,
+    ].forEach((t) => map.set(t.id, t));
     return map;
-  }, [catalogResults, fullResults, likedTracks, localTracks, recentTracks, trending]);
+  }, [hindiTrending, indieResults, likedTracks, localTracks, lofiNight, primaryResults, punjabiHits, recentTracks]);
 
   const navItems: { id: ViewId; label: string; icon: typeof Home }[] = [
     { id: 'home', label: 'Home', icon: Home },
@@ -462,7 +473,7 @@ export default function App() {
           <p className="truncate text-sm font-semibold text-white">{track.title}</p>
           <p className="truncate text-xs text-[#9BB0A3]">
             {track.artist}
-            {track.isPreview ? ' · 30s' : ''}
+            {track.durationSec > 0 ? ` · ${formatTime(track.durationSec)}` : ''}
           </p>
         </div>
       </div>
@@ -706,7 +717,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (trending[0]) playTrack(trending[0], trending);
+                          if (hindiTrending[0]) playTrack(hindiTrending[0], hindiTrending);
                           else setView('search');
                         }}
                         className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[#1ED760] px-6 text-sm font-bold text-[#070908] transition hover:brightness-110"
@@ -753,28 +764,57 @@ export default function App() {
                   </section>
                 )}
 
-                {/* Trending full-length streams */}
-                <section>
-                  <div className="mb-3 flex items-baseline justify-between gap-2">
-                    <h2 className="text-lg font-bold text-white">Trending Full Tracks</h2>
-                    <span className="text-xs text-[#9BB0A3]">Free full-length playback</span>
-                  </div>
-                  {loadingHome ? (
+                {/* Trending Full-Length Shelves */}
+                {loadingHome ? (
+                  <section>
+                    <h2 className="mb-3 text-lg font-bold text-white">Trending Full Tracks</h2>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                       {Array.from({ length: 10 }).map((_, i) => (
                         <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-white/5" />
                       ))}
                     </div>
-                  ) : trending.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                      {trending.map((t) => renderTrackCard(t, trending))}
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl border border-white/10 bg-[#0F1311] p-6 text-sm text-[#9BB0A3]">
-                      Trending feed is temporarily offline. Use Search or drop local audio files to listen right away.
-                    </div>
-                  )}
-                </section>
+                  </section>
+                ) : hindiTrending.length === 0 && punjabiHits.length === 0 && lofiNight.length === 0 ? (
+                  <div className="rounded-2xl border border-white/10 bg-[#0F1311] p-6 text-sm text-[#9BB0A3]">
+                    Catalog feed is temporarily offline. Use Search or drop local audio files to listen right away.
+                  </div>
+                ) : (
+                  <>
+                    {hindiTrending.length > 0 && (
+                      <section>
+                        <div className="mb-3 flex items-baseline justify-between gap-2">
+                          <h2 className="text-lg font-bold text-white">Trending Hindi Hits</h2>
+                          <span className="text-xs text-[#9BB0A3]">Full-length · Up to 320kbps</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                          {hindiTrending.map((t) => renderTrackCard(t, hindiTrending))}
+                        </div>
+                      </section>
+                    )}
+                    {punjabiHits.length > 0 && (
+                      <section>
+                        <div className="mb-3 flex items-baseline justify-between gap-2">
+                          <h2 className="text-lg font-bold text-white">Punjabi &amp; Trending Beats</h2>
+                          <span className="text-xs text-[#9BB0A3]">Full-length streams</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                          {punjabiHits.map((t) => renderTrackCard(t, punjabiHits))}
+                        </div>
+                      </section>
+                    )}
+                    {lofiNight.length > 0 && (
+                      <section>
+                        <div className="mb-3 flex items-baseline justify-between gap-2">
+                          <h2 className="text-lg font-bold text-white">Late Night Lofi &amp; Chill</h2>
+                          <span className="text-xs text-[#9BB0A3]">Full-length streams</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                          {lofiNight.map((t) => renderTrackCard(t, lofiNight))}
+                        </div>
+                      </section>
+                    )}
+                  </>
+                )}
               </div>
             )}
 
@@ -797,28 +837,31 @@ export default function App() {
                 </div>
 
                 {searching ? (
-                  <p className="py-10 text-center text-sm text-[#9BB0A3]">Searching full tracks &amp; India catalog…</p>
-                ) : fullResults.length === 0 && catalogResults.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-[#9BB0A3]">Searching full-length 320kbps tracks…</p>
+                ) : primaryResults.length === 0 && indieResults.length === 0 ? (
                   <div className="rounded-2xl border border-white/10 bg-[#0F1311] p-8 text-center">
                     <Search className="mx-auto mb-2 h-8 w-8 text-[#1ED760]" aria-hidden="true" />
                     <p className="font-semibold text-white">Search any song, artist, or mood</p>
-                    <p className="mt-1 text-xs text-[#9BB0A3]">Press Ctrl+K anytime on desktop for quick search.</p>
+                    <p className="mt-1 text-xs text-[#9BB0A3]">Every result plays full-length audio — press Ctrl+K anytime on desktop.</p>
                   </div>
                 ) : (
                   <>
-                    {fullResults.length > 0 && (
-                      <section>
-                        <h2 className="mb-3 text-lg font-bold text-white">Full-Length Streams</h2>
-                        <div className="space-y-1">{fullResults.map((t, i) => renderTrackRow(t, fullResults, i))}</div>
-                      </section>
-                    )}
-                    {catalogResults.length > 0 && (
+                    {primaryResults.length > 0 && (
                       <section>
                         <div className="mb-3 flex items-baseline justify-between gap-2">
-                          <h2 className="text-lg font-bold text-white">India &amp; Global Catalog</h2>
-                          <span className="text-xs text-[#9BB0A3]">30-second HQ previews</span>
+                          <h2 className="text-lg font-bold text-white">Full-Length Songs</h2>
+                          <span className="text-xs text-[#9BB0A3]">Up to 320kbps</span>
                         </div>
-                        <div className="space-y-1">{catalogResults.map((t, i) => renderTrackRow(t, catalogResults, i))}</div>
+                        <div className="space-y-1">{primaryResults.map((t, i) => renderTrackRow(t, primaryResults, i))}</div>
+                      </section>
+                    )}
+                    {indieResults.length > 0 && (
+                      <section>
+                        <div className="mb-3 flex items-baseline justify-between gap-2">
+                          <h2 className="text-lg font-bold text-white">More Full Streams</h2>
+                          <span className="text-xs text-[#9BB0A3]">Indie &amp; remixes</span>
+                        </div>
+                        <div className="space-y-1">{indieResults.map((t, i) => renderTrackRow(t, indieResults, i))}</div>
                       </section>
                     )}
                   </>

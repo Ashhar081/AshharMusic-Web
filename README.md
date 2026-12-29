@@ -12,7 +12,7 @@
 ## Features
 - **Installable Desktop App (PWA):** One-click install in Chrome, Edge, or Brave on Windows, macOS, and Linux — or `File → Add to Dock` on macOS Safari.
 - **iPhone & iPad Safari Shortcut App:** Open in Safari → **Share** → **Add to Home Screen** for fullscreen standalone launch with the official AM icon and lockscreen controls.
-- **Full-Length Free Streaming + India Catalog Search:** Stream full tracks via Audius, browse India & global catalog previews via iTunes, and play your own **MP3 / FLAC / M4A / WAV / OGG** files privately via drag-and-drop.
+- **Full-Length 320kbps Streaming:** Full-length Hindi, Bollywood, Punjabi, Lofi & Global songs (zero 30s previews!), plus Indie/remix full streams via Audius and offline drag-and-drop **MP3 / FLAC / M4A / WAV / OGG** playback.
 - **Real-Time Synced Lyrics:** Powered by LRCLIB with click-to-seek lines.
 - **Share Song Cards:** Generate high-resolution Obsidian & Emerald PNG share cards right in your browser.
 - **Desktop Wrapper:** `desktop/` contains an Electron shell (`.exe`, `.dmg`, `.AppImage`) built automatically via GitHub Actions.

@@ -68,7 +68,7 @@ export function PlayerBar(props: PlayerBarProps) {
                 {track ? track.title : 'Ready to play'}
               </p>
               <p className="truncate text-xs text-[#9BB0A3]">
-                {track ? `${track.artist}${track.isPreview ? ' · 30s Preview' : ''}` : 'Pick a song or drop local MP3/FLAC'}
+                {track ? `${track.artist}${track.quality ? ` · ${track.quality}` : ''}` : 'Pick a song or drop local MP3/FLAC'}
               </p>
             </div>
           </div>
